@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Property Investment Model</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink:     #0f0f0f;
+    --paper:   #f5f1eb;
+    --cream:   #ede8e0;
+    --gold:    #b8860b;
+    --rule:    #c8bfaf;
+    --muted:   #7a7268;
+    --pos:     #2d6a4f;
+    --neg:     #c1121f;
+    --card:    #ffffff;
+    --blue-in: #1a56c4;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--paper); color: var(--ink); min-height: 100vh; font-size: 14px; }
+
+  /* ── OVERLAY ── */
+  #overlay {
+    position: fixed; inset: 0; z-index: 200;
+    background: var(--ink);
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+    transition: opacity 0.35s;
+  }
+  #overlay.fade-out { opacity: 0; pointer-events: none; }
+  #overlay.hidden   { display: none; }
+
+  .card {
+    background: var(--paper); max-width: 580px; width: 100%;
+    border-top: 4px solid var(--gold); padding: 40px 44px;
+  }
+  .card h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 30px; font-weight: 700; line-height: 1.15; margin-bottom: 4px;
+  }
+  .card .eyebrow {
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    letter-spacing: 2px; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 28px;
+  }
+  .tabs { display: flex; gap: 0; margin-bottom: 20px; border-bottom: 1px solid var(--rule); }
+  .tab {
+    font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 1.5px;
+    text-transform: uppercase; padding: 8px 18px; cursor: pointer;
+    color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px;
+    background: none; border-top: none; border-left: none; border-right: none;
+    transition: all 0.15s;
+  }
+  .tab.active { color: var(--ink); border-bottom-color: var(--gold); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .field-label { font-size: 12px; font-weight: 500; color: var(--muted); display: block; margin-bottom: 6px; }
+  .iw { display: flex; align-items: stretch; border: 1px solid var(--rule); background: var(--cream); transition: border-color 0.15s; }
+  .iw:focus-within { border-color: var(--gold); }
+  .iw input {
+    flex: 1; border: none; outline: none; background: transparent;
+    font-family: 'DM Mono', monospace; font-size: 13px; color: var(--ink); padding: 11px 14px;
+  }
+  .iw-btn {
+    background: var(--ink); color: var(--paper); border: none;
+    padding: 0 20px; cursor: pointer; font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;
+    display: flex; align-items: center; gap: 8px; transition: background 0.15s; white-space: nowrap;
+  }
+  .iw-btn:hover { background: #2a2a2a; }
+  .iw-btn:disabled { background: #888; cursor: not-allowed; }
+  textarea.pa {
+    width: 100%; height: 160px; border: 1px solid var(--rule); background: var(--cream);
+    font-family: 'DM Mono', monospace; font-size: 12px; color: var(--ink);
+    padding: 12px 14px; resize: vertical; outline: none; transition: border-color 0.15s; margin-bottom: 14px;
+  }
+  textarea.pa:focus { border-color: var(--gold); }
+  textarea.pa::placeholder { color: var(--muted); }
+  .hint { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); margin: 8px 0 18px; }
+  .btn-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .btn-p {
+    background: var(--ink); color: var(--paper); border: none; padding: 11px 24px;
+    font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 1.5px;
+    text-transform: uppercase; cursor: pointer; display: flex; align-items: center; gap: 8px;
+    transition: background 0.15s;
+  }
+  .btn-p:hover { background: #2a2a2a; }
+  .btn-p:disabled { background: #888; cursor: not-allowed; }
+  .btn-g {
+    background: none; color: var(--muted); border: 1px solid var(--rule); padding: 10px 20px;
+    font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 1.5px;
+    text-transform: uppercase; cursor: pointer; transition: all 0.15s;
+  }
+  .btn-g:hover { border-color: var(--ink); color: var(--ink); }
+  #status { margin-top: 14px; font-family: 'DM Mono', monospace; font-size: 11px; min-height: 20px; color: var(--muted); }
+  #status.err { color: var(--neg); }
+  #status.ok  { color: var(--pos); }
+  #log { margin-top: 12px; max-height: 90px; overflow-y: auto; font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); line-height: 1.9; display: none; }
+  #log.on { display: block; }
+  #log .ll { opacity: 0; animation: fi 0.3s forwards; }
+  @keyframes fi { to { opacity: 1; } }
+  .spin { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; animation: rot 0.7s linear infinite; display: none; }
+  .loading .spin { display: block; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+
+  /* ── HEADER ── */
+  header { background: var(--ink); color: var(--paper); padding: 22px 36px 18px; display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 3px solid var(--gold); }
+  #h-address { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; line-height: 1.15; }
+  #h-meta    { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--rule); margin-top: 4px; letter-spacing: 1.5px; text-transform: uppercase; }
+  .h-right   { display: flex; align-items: center; gap: 10px; }
+  #h-badge   { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; background: var(--gold); color: var(--ink); padding: 5px 12px; }
+  .btn-new   { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; background: transparent; color: #aaa; border: 1px solid #444; padding: 5px 12px; cursor: pointer; transition: all 0.15s; }
+  .btn-new:hover { color: var(--paper); border-color: #888; }
+
+  /* ── SHELL ── */
+  .shell { display: grid; grid-template-columns: 350px 1fr; min-height: calc(100vh - 84px); }
+
+  /* ── INPUTS ── */
+  .inp { background: var(--cream); border-right: 1px solid var(--rule); padding: 22px 20px; overflow-y: auto; }
+  .st { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); padding-bottom: 7px; border-bottom: 1px solid var(--rule); margin-bottom: 11px; margin-top: 20px; }
+  .st:first-child { margin-top: 0; }
+  .f { display: flex; flex-direction: column; margin-bottom: 9px; }
+  .f label { font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 4px; }
+  .fw { display: flex; align-items: center; background: var(--card); border: 1px solid var(--rule); transition: border-color 0.15s; }
+  .fw:focus-within { border-color: var(--gold); }
+  .pre, .suf { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); padding: 0 8px; background: var(--cream); align-self: stretch; display: flex; align-items: center; user-select: none; }
+  .pre { border-right: 1px solid var(--rule); }
+  .suf { border-left:  1px solid var(--rule); }
+  .f input { flex: 1; border: none; outline: none; background: transparent; font-family: 'DM Mono', monospace; font-size: 13px; color: var(--blue-in); font-weight: 500; padding: 7px 10px; width: 100%; }
+  .f input[type=text] { color: var(--ink); }
+  .f input::placeholder { color: #bbb; font-weight: 300; }
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .dr { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px dashed var(--rule); font-size: 12px; }
+  .dr:last-child { border-bottom: none; }
+  .dl { color: var(--muted); }
+  .dv { font-family: 'DM Mono', monospace; font-weight: 500; font-size: 12px; }
+
+  /* ── OUTPUTS ── */
+  .out { padding: 22px 26px; overflow-y: auto; }
+  .kpis { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-bottom: 22px; }
+  .kpi { background: var(--card); border: 1px solid var(--rule); padding: 13px 15px; position: relative; overflow: hidden; }
+  .kpi::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:var(--gold); }
+  .kpi.kn::before { background: var(--neg); }
+  .kpi.kp::before { background: var(--pos); }
+  .kl { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin-bottom:5px; }
+  .kv { font-family:'Playfair Display',serif; font-size:20px; font-weight:600; line-height:1; }
+  .kv.neg { color: var(--neg); } .kv.pos { color: var(--pos); }
+  .ks { font-size:11px; color:var(--muted); margin-top:4px; }
+  .os { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); padding-bottom:7px; border-bottom:1px solid var(--rule); margin-bottom:11px; margin-top:20px; }
+  table { width:100%; border-collapse:collapse; font-size:12px; margin-bottom:4px; }
+  thead th { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.8px; text-transform:uppercase; color:var(--muted); text-align:right; padding:6px 8px; background:var(--cream); border-bottom:1px solid var(--rule); }
+  thead th:first-child { text-align:left; }
+  tbody tr { border-bottom:1px solid #ece8e0; }
+  tbody tr:hover { background:#faf8f4; }
+  tbody td { padding:6px 8px; text-align:right; font-family:'DM Mono',monospace; font-size:12px; }
+  tbody td:first-child { text-align:left; font-family:'DM Sans',sans-serif; font-size:12px; }
+  tbody tr.sub td { font-weight:500; background:var(--cream); border-top:1px solid var(--rule); }
+  tbody tr.hlp td { font-weight:600; background:#f0f7f4; color:var(--pos); }
+  tbody tr.hln td { font-weight:600; background:#fdf0f0; color:var(--neg); }
+  .nv { color: var(--neg); } .pv { color: var(--pos); }
+  .sx { overflow-x: auto; }
+  .yt th, .yt td { min-width:76px; white-space:nowrap; }
+  footer { background:var(--ink); color:var(--muted); text-align:center; padding:11px; font-family:'DM Mono',monospace; font-size:10px; letter-spacing:1px; }
+</style>
+</head>
+<body>
+
+<!-- ══ OVERLAY ══ -->
+<div id="overlay">
+  <div class="card">
+    <h1>Property Investment<br>Calculator</h1>
+    <div class="eyebrow">Sydney Eastern Suburbs · AI-Powered Analysis</div>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('url')">Listing URL</button>
+      <button class="tab" onclick="switchTab('paste')">Paste Text</button>
+      <button class="tab" onclick="switchTab('manual')">Manual</button>
+    </div>
+
+    <!-- URL -->
+    <div class="tab-panel active" id="tab-url">
+      <label class="field-label">Domain, REA, or agent listing URL</label>
+      <div class="iw">
+        <input type="text" id="url-in" placeholder="https://www.domain.com.au/..." autocomplete="off" onkeydown="if(event.key==='Enter')analyseUrl()">
+        <button class="iw-btn" id="btn-url" onclick="analyseUrl()"><span class="spin"></span><span>Analyse</span></button>
+      </div>
+      <div class="hint">Claude searches for the listing and extracts all available details. Fields not found stay blank for manual entry.</div>
+    </div>
+
+    <!-- Paste -->
+    <div class="tab-panel" id="tab-paste">
+      <label class="field-label">Paste the full listing text</label>
+      <textarea class="pa" id="paste-in" placeholder="Paste listing text — address, price guide, bedrooms, auction date, description..."></textarea>
+      <div class="btn-row">
+        <button class="btn-p" id="btn-paste" onclick="analysePaste()"><span class="spin"></span><span>Analyse</span></button>
+      </div>
+    </div>
+
+    <!-- Manual -->
+    <div class="tab-panel" id="tab-manual">
+      <p style="font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:18px;">Enter all property details manually using the left panel.</p>
+      <div class="btn-row"><button class="btn-p" onclick="closeOverlay()">Open Calculator</button></div>
+    </div>
+
+    <div id="log"></div>
+    <div id="status"></div>
+  </div>
+</div>
+
+<!-- ══ MAIN APP ══ -->
+<header>
+  <div>
+    <div id="h-address">Investment Property Model</div>
+    <div id="h-meta">Eastern Suburbs · Sydney</div>
+  </div>
+  <div class="h-right">
+    <div id="h-badge">—</div>
+    <button class="btn-new" onclick="reopen()">&#8635; New Listing</button>
+  </div>
+</header>
+
+<div class="shell">
+  <!-- INPUTS -->
+  <div class="inp">
+    <div class="st">Property</div>
+    <div class="f"><label>Address</label><div class="fw"><input type="text" id="i-addr" placeholder="Enter address"></div></div>
+    <div class="f"><label>Purchase Price</label><div class="fw"><span class="pre">$</span><input type="number" id="i-pp" placeholder="Enter price" step="10000"></div></div>
+    <div class="f"><label>LVR</label><div class="fw"><input type="number" id="i-lvr" value="70" step="1" min="1" max="95"><span class="suf">%</span></div></div>
+    <div class="dr"><span class="dl">Loan Amount</span><span class="dv" id="d-loan">—</span></div>
+    <div class="dr"><span class="dl">Deposit + Costs</span><span class="dv" id="d-dep">—</span></div>
+    <div class="dr"><span class="dl">Stamp Duty (est.)</span><span class="dv" id="d-stamp">—</span></div>
+
+    <div class="st">Loan Terms</div>
+    <div class="f"><label>Interest Rate (IO)</label><div class="fw"><input type="number" id="i-rate" value="5.89" step="0.01" min="1" max="15"><span class="suf">%</span></div></div>
+    <div class="f"><label>IO Period</label><div class="fw"><input type="number" id="i-io" value="5" step="1" min="1" max="10"><span class="suf">yrs</span></div></div>
+    <div class="f"><label>Package Fee (p.a.)</label><div class="fw"><span class="pre">$</span><input type="number" id="i-pkg" value="395" step="1"></div></div>
+    <div class="dr"><span class="dl">Monthly Repayment (IO)</span><span class="dv" id="d-mo">—</span></div>
+    <div class="dr"><span class="dl">Annual Repayment (IO)</span><span class="dv" id="d-yr">—</span></div>
+
+    <div class="st">Rental Income</div>
+    <div class="f"><label>Weekly Rent</label><div class="fw"><span class="pre">$</span><input type="number" id="i-rent" placeholder="Enter weekly rent" step="50"></div></div>
+    <div class="f"><label>Rent Growth (p.a.)</label><div class="fw"><input type="number" id="i-rg" value="3" step="0.5" min="0" max="10"><span class="suf">%</span></div></div>
+    <div class="f"><label>Vacancy Rate</label><div class="fw"><input type="number" id="i-vac" value="4" step="0.5" min="0" max="20"><span class="suf">%</span></div></div>
+    <div class="f"><label>Property Mgmt Fee</label><div class="fw"><input type="number" id="i-mgmt" value="8.5" step="0.5" min="0" max="15"><span class="suf">%</span></div></div>
+
+    <div class="st">Running Costs</div>
+    <div class="f"><label>Council Rates (p.a.)</label><div class="fw"><span class="pre">$</span><input type="number" id="i-council" placeholder="Manual entry" step="100"></div></div>
+    <div class="f"><label>Water Rates (p.a.)</label><div class="fw"><span class="pre">$</span><input type="number" id="i-water" placeholder="Manual entry" step="100"></div></div>
+    <div class="f"><label>Landlord Insurance (p.a.)</label><div class="fw"><span class="pre">$</span><input type="number" id="i-ins" placeholder="Manual entry" step="100"></div></div>
+    <div class="f"><label>Strata / Body Corp (p.a.)</label><div class="fw"><span class="pre">$</span><input type="number" id="i-strata" placeholder="Manual entry" step="100"></div></div>
+    <div class="f"><label>Accounting / Tax (p.a.)</label><div class="fw"><span class="pre">$</span><input type="number" id="i-acc" value="1500" step="100"></div></div>
+
+    <div class="st">Tax &amp; Growth</div>
+    <div class="f"><label>Marginal Tax Rate</label><div class="fw"><input type="number" id="i-tax" value="47" step="1" min="0" max="55"><span class="suf">%</span></div></div>
+    <div class="f"><label>Depreciation (p.a.)</label><div class="fw"><span class="pre">$</span><input type="number" id="i-depr" value="8000" step="500"></div></div>
+    <div class="f"><label>Capital Growth (p.a.)</label><div class="fw"><input type="number" id="i-cg" value="6" step="0.5" min="0" max="15"><span class="suf">%</span></div></div>
+    <div class="f"><label>Holding Period</label><div class="fw"><input type="number" id="i-hold" value="10" step="1" min="1" max="20"><span class="suf">yrs</span></div></div>
+  </div>
+
+  <!-- OUTPUTS -->
+  <div class="out">
+    <div class="os" style="margin-top:0">Mortgage Repayments (Interest Only)</div>
+    <div class="kpis" style="margin-bottom:18px">
+      <div class="kpi"><div class="kl">Monthly Repayment</div><div class="kv" id="k-mo">—</div><div class="ks">IO per month</div></div>
+      <div class="kpi"><div class="kl">Annual Repayment</div><div class="kv" id="k-yr">—</div><div class="ks">IO per year</div></div>
+      <div class="kpi"><div class="kl">Monthly (incl. fees)</div><div class="kv" id="k-mo-all">—</div><div class="ks">Repayment + pkg fee</div></div>
+      <div class="kpi"><div class="kl">Annual (incl. fees)</div><div class="kv" id="k-yr-all">—</div><div class="ks">Repayment + pkg fee</div></div>
+    </div>
+    <div class="os">Investment Metrics</div>
+    <div class="kpis">
+      <div class="kpi"><div class="kl">Gross Yield</div><div class="kv" id="k-gy">—</div><div class="ks">Rent / purchase price</div></div>
+      <div class="kpi"><div class="kl">Net Yield</div><div class="kv" id="k-ny">—</div><div class="ks">Net rent / purchase price</div></div>
+      <div class="kpi" id="kpi-cf"><div class="kl">Year 1 Cash Flow</div><div class="kv" id="k-cf">—</div><div class="ks">Pre-tax</div></div>
+      <div class="kpi" id="kpi-eq"><div class="kl">Equity at Hold End</div><div class="kv" id="k-eq">—</div><div class="ks">Est. value – loan</div></div>
+    </div>
+
+    <div class="os">Year 1 — Income &amp; Costs</div>
+    <table><thead><tr><th>Item</th><th>Monthly</th><th>Annual</th></tr></thead><tbody id="t1"></tbody></table>
+
+    <div class="os">Cash Flow Projection</div>
+    <div class="sx"><table class="yt"><thead id="yh"></thead><tbody id="yb"></tbody></table></div>
+
+    <div class="os">Capital Growth Outlook</div>
+    <table><thead><tr><th>Year</th><th>Est. Value</th><th>Capital Gain</th><th>Equity</th></tr></thead><tbody id="tc"></tbody></table>
+  </div>
+</div>
+
+<footer>Indicative model only · Verify with your accountant and mortgage broker · Powered by Claude AI</footer>
+
+<script>
+const $  = id => document.getElementById(id);
+const nv = id => parseFloat($(id).value) || 0;
+const fmt = (v, d=0) => {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-AU', {minimumFractionDigits:d, maximumFractionDigits:d});
+};
+const pct = v => (v*100).toFixed(2)+'%';
+
+function switchTab(name) {
+  ['url','paste','manual'].forEach((n,i) => {
+    document.querySelectorAll('.tab')[i].classList.toggle('active', n === name);
+    $('tab-'+n).classList.toggle('active', n === name);
+  });
+  clearStatus();
+}
+
+function setStatus(msg, type='') { const e=$('status'); e.textContent=msg; e.className=type; }
+function clearStatus() { setStatus(''); clearLog(); }
+function clearLog() { const l=$('log'); l.innerHTML=''; l.classList.remove('on'); }
+function addLog(msg) {
+  const l=$('log'); l.classList.add('on');
+  const d=document.createElement('div'); d.className='ll'; d.textContent='› '+msg; l.appendChild(d); l.scrollTop=l.scrollHeight;
+}
+function setLoading(id, on) { const b=$(id); b.classList.toggle('loading',on); b.disabled=on; }
+
+async function callClaude(prompt, webSearch=false) {
+  const body = {
+    model: 'claude-sonnet-4-20250514',
+    max_tokens: 1500,
+    messages: [{ role: 'user', content: prompt }]
+  };
+  if (webSearch) body.tools = [{ type: 'web_search_20250305', name: 'web_search' }];
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  if (!r.ok) throw new Error('API error ' + r.status);
+  return r.json();
+}
+
+function extractJson(data) {
+  const text = (data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n');
+  const match = text.replace(/```json|```/g,'').match(/\{[\s\S]*\}/);
+  if (!match) throw new Error('No JSON in response');
+  return JSON.parse(match[0]);
+}
+
+const SCHEMA = `Return ONLY a JSON object — no markdown, no explanation. Use null for any field not explicitly present in the listing. Do NOT estimate or invent values.
+
+{
+  "address": "full address or null",
+  "auctionDate": "e.g. 31 Mar 2025 or null",
+  "priceGuide": "raw string e.g. $2,600,000 - $2,800,000 or null",
+  "priceMid": number (midpoint in dollars) or null,
+  "priceLow": number or null,
+  "priceHigh": number or null,
+  "bedrooms": number or null,
+  "bathrooms": number or null,
+  "parking": number or null,
+  "propertyType": "house/terrace/apartment/townhouse/unit or null",
+  "weeklyRent": number (if stated) or null,
+  "councilRatesAnnual": number (if stated) or null,
+  "waterRatesAnnual": number (if stated) or null,
+  "strataAnnual": number (if stated) or null,
+  "zoning": "residential/mixed-use/commercial or null",
+  "auctionClearanceRate": number 0-1 (if stated) or null,
+  "suburbMedianPrice": number (if stated) or null,
+  "notes": "one sentence on key investment features or null"
+}`;
+
+async function analyseUrl() {
+  const url = $('url-in').value.trim();
+  if (!url.startsWith('http')) { setStatus('Enter a valid URL.', 'err'); return; }
+  setLoading('btn-url', true); clearLog();
+  addLog('Fetching listing from ' + new URL(url).hostname + '...');
+  try {
+    const prompt = `Search for and read the property listing at this exact URL: ${url}
+
+Read the full page content carefully — get the address, price guide, number of bedrooms and bathrooms, auction date, description, and any financial details mentioned.
+
+Then extract the data and ${SCHEMA}`;
+    const data = await callClaude(prompt, true);
+    const hasSearch = (data.content||[]).some(b => b.type==='tool_use');
+    if (hasSearch) addLog('Listing found, extracting data...');
+    const parsed = extractJson(data);
+    addLog('Done.');
+    applyData(parsed);
+    setStatus('Listing imported. Blank fields need manual entry.', 'ok');
+    setTimeout(closeOverlay, 900);
+  } catch(e) {
+    console.error(e);
+    addLog('Failed: ' + e.message);
+    setStatus('Could not fetch listing. Try the Paste Text tab instead.', 'err');
+  } finally { setLoading('btn-url', false); }
+}
+
+async function analysePaste() {
+  const text = $('paste-in').value.trim();
+  if (!text) { setStatus('Paste some listing text first.', 'err'); return; }
+  setLoading('btn-paste', true); clearLog(); addLog('Analysing...');
+  try {
+    const data = await callClaude(`Extract investment data from this property listing.\n\n${SCHEMA}\n\nListing:\n${text}`, false);
+    const parsed = extractJson(data);
+    addLog('Done.');
+    applyData(parsed);
+    setStatus('Listing imported. Blank fields need manual entry.', 'ok');
+    setTimeout(closeOverlay, 900);
+  } catch(e) {
+    console.error(e);
+    setStatus('Could not parse listing. Try again.', 'err');
+  } finally { setLoading('btn-paste', false); }
+}
+
+function applyData(d) {
+  const set = (id, val) => { $(id).value = (val !== null && val !== undefined) ? val : ''; };
+  set('i-addr', d.address);
+  let price = d.priceMid || (d.priceLow && d.priceHigh ? Math.round((d.priceLow+d.priceHigh)/2) : null) || d.priceLow || null;
+  set('i-pp', price);
+  set('i-rent',   d.weeklyRent);
+  set('i-council', d.councilRatesAnnual);
+  set('i-water',   d.waterRatesAnnual);
+  set('i-strata',  d.strataAnnual);
+  updateHeader(d.address, d.auctionDate, d.priceGuide);
+  compute();
+}
+
+function updateHeader(addr, auction, guide) {
+  const a = addr || $('i-addr').value || 'Investment Property';
+  const parts = a.split(',');
+  $('h-address').textContent = parts[0].trim();
+  let meta = parts.slice(1).join(',').trim() || 'Eastern Suburbs · Sydney';
+  if (guide) meta += ' · ' + guide;
+  $('h-meta').textContent = meta;
+  $('h-badge').textContent = auction || '—';
+}
+
+function closeOverlay() {
+  $('overlay').classList.add('fade-out');
+  setTimeout(() => $('overlay').classList.add('hidden'), 360);
+  updateHeader(); compute();
+}
+
+function reopen() {
+  const ov = $('overlay');
+  ov.classList.remove('hidden');
+  setTimeout(() => ov.classList.remove('fade-out'), 10);
+  $('url-in').value = ''; $('paste-in').value = ''; clearStatus();
+}
+
+function compute() {
+  const pp    = nv('i-pp');
+  const lvr   = nv('i-lvr') / 100;
+  const rate  = nv('i-rate') / 100;
+  const pkg   = nv('i-pkg');
+  const rent  = nv('i-rent');
+  const rg    = nv('i-rg') / 100;
+  const vac   = nv('i-vac') / 100;
+  const mgmt  = nv('i-mgmt') / 100;
+  const cou   = nv('i-council');
+  const wat   = nv('i-water');
+  const ins   = nv('i-ins');
+  const str   = nv('i-strata');
+  const acc   = nv('i-acc');
+  const tax   = nv('i-tax') / 100;
+  const dep   = nv('i-depr');
+  const cg    = nv('i-cg') / 100;
+  const hold  = nv('i-hold') || 10;
+
+  if (!pp) {
+    ['d-loan','d-dep','d-stamp','d-mo','d-yr','k-mo','k-yr','k-mo-all','k-yr-all','k-gy','k-ny','k-cf','k-eq'].forEach(id => $(id).textContent = '—');
+    return;
+  }
+
+  const loan    = pp * lvr;
+  const stamp   = Math.round(pp * 0.04);
+  const depCash = pp - loan + stamp;
+  const moIO    = Math.round((loan * rate) / 12);
+  const yrIO    = moIO * 12;
+  const rep     = Math.round(pp * 0.005);
+
+  $('d-loan').textContent  = fmt(loan);
+  $('d-dep').textContent   = fmt(depCash);
+  $('d-stamp').textContent = fmt(stamp);
+  $('d-mo').textContent      = fmt(moIO);
+  $('d-yr').textContent      = fmt(yrIO);
+  $('k-mo').textContent      = fmt(moIO);
+  $('k-yr').textContent      = fmt(yrIO);
+  $('k-mo-all').textContent  = fmt(moIO + Math.round(pkg/12));
+  $('k-yr-all').textContent  = fmt(yrIO + pkg);
+
+  const gR1  = rent * 52;
+  const eR1  = gR1 * (1 - vac);
+  const nR1  = eR1 * (1 - mgmt);
+  const co1  = yrIO + pkg + cou + wat + ins + str + rep + acc;
+  const cf1  = nR1 - co1;
+  const tax1 = nR1 - co1 - dep;
+  const tb1  = tax1 < 0 ? Math.abs(tax1) * tax : 0;
+  const at1  = cf1 + tb1;
+  const gy   = pp ? gR1 / pp : 0;
+
+  $('k-gy').textContent = (pp && rent) ? pct(gy) : '—';
+  $('k-ny').textContent = (pp && rent) ? pct(nR1 / pp) : '—';
+  $('k-cf').textContent = (rent && pp) ? fmt(cf1) : '—';
+  $('k-cf').className   = 'kv ' + (cf1 < 0 ? 'neg' : 'pos');
+  $('kpi-cf').className = 'kpi ' + (cf1 < 0 ? 'kn' : 'kp');
+
+  // Year 1 table
+  const rows1 = [
+    ['INCOME',null,null,'hdr'],
+    ['Gross Rental Income',gR1/12,gR1],
+    ['Effective Gross Rent',eR1/12,eR1],
+    ['Net Rental Income',nR1/12,nR1,'sub'],
+    ['COSTS',null,null,'hdr'],
+    ['Interest Expense (IO)',yrIO/12,yrIO],
+    ['Package Fee',pkg/12,pkg],
+    ['Council Rates',cou/12,cou],
+    ['Water Rates',wat/12,wat],
+    ['Landlord Insurance',ins/12,ins],
+    ['Strata / Body Corp',str/12,str],
+    ['Repairs & Maintenance',rep/12,rep],
+    ['Accounting / Tax Fees',acc/12,acc],
+    ['Total Costs',co1/12,co1,'sub'],
+    ['NET',null,null,'hdr'],
+    ['Net Cash Flow (pre-tax)',cf1/12,cf1,cf1<0?'hln':'hlp'],
+    ['Depreciation (non-cash)',dep/12,dep],
+    ['Taxable Income',tax1/12,tax1],
+    ['Tax Benefit (neg. gearing)',tb1/12,tb1],
+    ['After-Tax Cash Flow',at1/12,at1,at1<0?'hln':'hlp'],
+  ];
+
+  const t1 = $('t1'); t1.innerHTML = '';
+  rows1.forEach(([l,m,a,c]) => {
+    if (c==='hdr') { t1.innerHTML+=`<tr class="sub"><td colspan="3" style="font-weight:600;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)">${l}</td></tr>`; }
+    else t1.innerHTML+=`<tr class="${c||''}"><td>${l}</td><td class="${m<0?'nv':''}">${fmt(m)}</td><td class="${a<0?'nv':''}">${fmt(a)}</td></tr>`;
+  });
+
+  // Projection
+  const yrs = Array.from({length:hold},(_,k)=>k+1);
+  const yd = yrs.map(yr => {
+    const gR = rent*52*Math.pow(1+rg,yr-1);
+    const nR = gR*(1-vac)*(1-mgmt);
+    const co = yrIO+pkg+cou+wat+ins+str+rep+acc;
+    const cf = nR-co;
+    const tb = (nR-co-dep)<0 ? Math.abs(nR-co-dep)*tax : 0;
+    const at = cf+tb;
+    const pv = pp*Math.pow(1+cg,yr);
+    const eq = pv-loan;
+    return {yr,gR,nR,co,cf,tb,at,pv,eq};
+  });
+
+  const last = yd[yd.length-1];
+  $('k-eq').textContent = pp ? fmt(last.eq) : '—';
+  $('k-eq').className   = 'kv '+(last.eq<0?'neg':'pos');
+  $('kpi-eq').className = 'kpi '+(last.eq<0?'kn':'kp');
+
+  $('yh').innerHTML = `<tr><th>Metric</th>${yrs.map(y=>`<th>Yr ${y}</th>`).join('')}</tr>`;
+  const yRows = [
+    ['Gross Rent',yd.map(d=>d.gR),false],
+    ['Net Rent',yd.map(d=>d.nR),false],
+    ['Total Costs',yd.map(d=>d.co),false],
+    ['Net CF (pre-tax)',yd.map(d=>d.cf),true],
+    ['Tax Benefit',yd.map(d=>d.tb),false],
+    ['After-Tax CF',yd.map(d=>d.at),true],
+  ];
+  const yb = $('yb'); yb.innerHTML='';
+  yRows.forEach(([l,vals,hi]) => {
+    const c = hi?(vals[0]<0?'hln':'hlp'):'';
+    yb.innerHTML+=`<tr class="${c}"><td>${l}</td>${vals.map(v=>`<td class="${v<0?'nv':''}">${fmt(v)}</td>`).join('')}</tr>`;
+  });
+
+  // Cap table
+  const tc=$('tc'); tc.innerHTML='';
+  const show=new Set([1,2,3,5,hold]);
+  yd.filter(d=>show.has(d.yr)).forEach(d => {
+    const g=d.pv-pp;
+    tc.innerHTML+=`<tr><td>Year ${d.yr}</td><td>${fmt(d.pv)}</td><td class="${g<0?'nv':'pv'}">${fmt(g)}</td><td class="${d.eq<0?'nv':'pv'}">${fmt(d.eq)}</td></tr>`;
+  });
+
+  updateHeader();
+}
+
+$('i-addr').addEventListener('input', () => updateHeader());
+document.querySelectorAll('.inp input').forEach(el => el.addEventListener('input', compute));
+compute();
+</script>
+</body>
+</html>
